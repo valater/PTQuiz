@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>測驗系統後台管理</title>
+    <script src="https://www.gstatic.com/firebasejs/9.16.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.16.0/firebase-firestore-compat.js"></script>
+    <style>
+        body {
+            font-family: "微軟正黑體", sans-serif;
+            background-color: #f4f6f9;
+            padding: 40px;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+        }
+        .admin-container {
+            background-color: #ffffff;
+            padding: 30px 40px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+            width: 100%;
+            max-width: 800px; /* 限制表格最大寬度 */
+        }
+        h1 {
+            color: #333333;
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 15px;
+        }
+        /* 表格的精美設計 */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            padding: 15px;
+            text-align: left;
+            border-bottom: 1px solid #eeeeee;
+        }
+        th {
+            background-color: #f8f9fa;
+            color: #495057;
+            font-weight: bold;
+        }
+        tr:hover {
+            background-color: #fdfdfe; /* 滑鼠移過去微微變色 */
+        }
+        .score-high {
+            color: #28a745;
+            font-weight: bold;
+        }
+        .score-low {
+            color: #dc3545;
+            font-weight: bold;
+        }
+        #loadingMsg {
+            text-align: center;
+            color: #6c757d;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="admin-container">
+        <h1>👨‍🏫 學生成績總覽</h1>
+        
+        <div id="loadingMsg">正在從雲端讀取成績資料...</div>
+
+        <table id="scoreTable" style="display: none;">
+            <thead>
+                <tr>
+                    <th>測驗時間</th>
+                    <th>考生姓名</th>
+                    <th>測驗分數</th>
+                </tr>
+            </thead>
+            <tbody id="scoreTableBody">
+                </tbody>
+        </table>
+    </div>
+
+    <script>
+        // 【重要：請再次將你的 Firebase 代碼貼到這裡】
+        const firebaseConfig = {
+            apiKey: "AIzaSyDzaXCw8sOINJXt2NBEbmr240B9VOqJkjc",
+            authDomain: "quiz-system-d5c69.firebaseapp.com",
+            projectId: "quiz-system-d5c69",
+            storageBucket: "quiz-system-d5c69.firebasestorage.app",
+            messagingSenderId: "907334702852",
+            appId: "1:907334702852:web:dabd8872d8e03f9a21a251"
+        };
+
+        // 初始化 Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        // 抓取畫面上的表格元件
+        const tableBody = document.getElementById('scoreTableBody');
+        const scoreTable = document.getElementById('scoreTable');
+        const loadingMsg = document.getElementById('loadingMsg');
+
+        // 建立一個函式來向 Firebase 要資料
+        async function fetchScores() {
+            try {
+                // 向 "scores" 這個資料夾要資料，並且依照時間由新到舊排序
+                const snapshot = await db.collection("scores").orderBy("submitTime", "desc").get();
+                
+                // 如果沒有資料
+                if (snapshot.empty) {
+                    loadingMsg.innerText = "目前還沒有任何學生的成績喔！";
+                    return;
+                }
+
+                // 如果有資料，就隱藏讀取中文字，顯示表格
+                loadingMsg.style.display = 'none';
+                scoreTable.style.display = 'table';
+
+                // 把拿到的資料一筆一筆倒出來
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    
+                    // 把 Firebase 複雜的時間格式轉換成你看得懂的樣子
+                    const dateObj = data.submitTime.toDate();
+                    const formattedTime = dateObj.toLocaleString('zh-TW', {
+                        year: 'numeric', month: '2-digit', day: '2-digit',
+                        hour: '2-digit', minute: '2-digit'
+                    });
+
+                    // 決定分數的顏色 (大於等於 60 是綠色，低於 60 是紅色)
+                    const scoreClass = data.score >= 60 ? 'score-high' : 'score-low';
+
+                    // 製作一行表格 (<tr>)
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${formattedTime}</td>
+                        <td style="font-weight:bold;">${data.name}</td>
+                        <td class="${scoreClass}">${data.score} 分</td>
+                    `;
+                    
+                    // 把這行表格塞進畫面裡
+                    tableBody.appendChild(row);
+                });
+
+            } catch (error) {
+                console.error("讀取資料失敗：", error);
+                loadingMsg.innerText = "讀取資料失敗，請檢查網路或控制台。";
+                loadingMsg.style.color = "red";
+            }
+        }
+
+        // 網頁一打開，立刻執行抓取資料的函式
+        fetchScores();
+    </script>
+</body>
+</html>

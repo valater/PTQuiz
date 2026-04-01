@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>線上選擇題測驗</title>
+    <script src="https://www.gstatic.com/firebasejs/9.16.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.16.0/firebase-firestore-compat.js"></script>
+    <style>
+        body { font-family: "微軟正黑體", sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .quiz-card { background-color: #ffffff; padding: 40px 60px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1); text-align: center; width: 350px; max-height: 80vh; overflow-y: auto; }
+        h1 { color: #333333; margin-bottom: 20px; }
+        input { padding: 12px; font-size: 16px; border: 1px solid #cccccc; border-radius: 6px; margin-top: 10px; width: 80%; text-align: center; }
+        button { background-color: #007bff; color: white; border: none; padding: 12px 30px; font-size: 16px; border-radius: 6px; cursor: pointer; margin-top: 25px; font-weight: bold; transition: 0.3s; width: 90%; }
+        button:hover { background-color: #0056b3; }
+        .option-item { margin: 10px 0; padding: 12px; border: 1px solid #cccccc; border-radius: 6px; cursor: pointer; text-align: left; }
+        .option-item:hover { background-color: #f8f9fa; }
+        .selected { background-color: #d1ecf1; border-color: #bee5eb; }
+        button.nav-btn { width: 42%; display: inline-block; margin: 20px 2% 0 2%; padding: 12px 0; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div class="quiz-card" id="step1-captcha">
+        <h1>課堂測驗登入</h1>
+        <p style="color: #666;">請輸入老師提供的課堂驗證碼：</p>
+        <input type="text" id="captchaInput" placeholder="請輸入驗證碼">
+        <br><button id="verifyBtn">進入系統</button>
+    </div>
+
+    <div class="quiz-card hidden" id="step2-name">
+        <h1>歡迎來到測驗系統</h1>
+        <div>
+            <label style="font-size: 18px; font-weight: bold;">請輸入考生姓名：</label><br>
+            <input type="text" id="examineeName" placeholder="例如：王小明">
+        </div>
+        <button id="startBtn">開始測驗</button>
+    </div>
+
+    <div class="quiz-card hidden" id="step3-quiz">
+        <h2 id="questionTitle" style="color: #333333; margin-bottom: 15px;">題目載入中...</h2>
+        <div id="options"></div>
+        <div style="text-align: center;">
+            <button id="prevBtn" class="nav-btn hidden">上一題</button>
+            <button id="nextBtn" class="nav-btn">下一題</button>
+            <button id="submitBtn" class="nav-btn hidden" style="background-color: #28a745;">完成送出</button>
+        </div>
+    </div>
+
+    <div class="quiz-card hidden" id="step4-result">
+        <h1>測驗結束</h1>
+        <h2 id="finalScore" style="font-size: 60px; color: #dc3545; margin: 10px 0;">0 分</h2>
+        <div id="wrongAnswersReview" style="text-align: left; margin-top: 20px; border-top: 1px solid #eee; padding-top: 15px;"></div>
+    </div>
+
+    <script>
+        // 【重要：請將你在 Firebase 網頁上看到的代碼替換到這裡】
+        const firebaseConfig = {
+            apiKey: "AIzaSyDzaXCw8sOINJXt2NBEbmr240B9VOqJkjc",
+            authDomain: "quiz-system-d5c69.firebaseapp.com",
+            projectId: "quiz-system-d5c69",
+            storageBucket: "quiz-system-d5c69.firebasestorage.app",
+            messagingSenderId: "907334702852",
+            appId: "1:907334702852:web:dabd8872d8e03f9a21a251"
+        };
+
+        // 初始化 Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore(); // 開啟資料庫連線
+
+        const CLASS_CODE = "8888"; 
+        const quizData = [
+            { q: "台灣的首都在哪裡？", a: "台北", b: "台中", c: "高雄", d: "台南", correct: "a" },
+            { q: "HTML 是什麼縮寫？", a: "超文字標記語言", b: "高技術機器語言", c: "硬體轉接連結", d: "不知道", correct: "a" },
+            { q: "1 + 1 等於多少？", a: "1", b: "2", c: "3", d: "4", correct: "b" }
+        ];
+
+        let currentQuestionIndex = 0;
+        let userAnswers = new Array(quizData.length).fill(null);
+
+        const step1 = document.getElementById('step1-captcha');
+        const step2 = document.getElementById('step2-name');
+        const step3 = document.getElementById('step3-quiz');
+        const step4 = document.getElementById('step4-result'); 
+        const captchaInput = document.getElementById('captchaInput');
+        const examineeNameInput = document.getElementById('examineeName');
+
+        document.getElementById('verifyBtn').onclick = () => {
+            if (captchaInput.value === CLASS_CODE) {
+                step1.classList.add('hidden'); step2.classList.remove('hidden');
+            } else { alert("驗證碼錯誤！"); }
+        };
+
+        document.getElementById('startBtn').onclick = () => {
+            if (examineeNameInput.value.trim() === "") return alert("請輸入姓名！");
+            step2.classList.add('hidden'); step3.classList.remove('hidden');
+            showQuestion();
+        };
+
+        function showQuestion() {
+            const data = quizData[currentQuestionIndex];
+            document.getElementById('questionTitle').innerText = `第 ${currentQuestionIndex + 1} 題：${data.q}`;
+            const optionsDiv = document.getElementById('options');
+            optionsDiv.innerHTML = ''; 
+            ['a','b','c','d'].forEach(letter => {
+                const item = document.createElement('div');
+                item.className = 'option-item' + (userAnswers[currentQuestionIndex] === letter ? ' selected' : '');
+                item.innerText = `${letter.toUpperCase()}. ${data[letter]}`;
+                item.onclick = () => { userAnswers[currentQuestionIndex] = letter; showQuestion(); };
+                optionsDiv.appendChild(item);
+            });
+            document.getElementById('prevBtn').classList.toggle('hidden', currentQuestionIndex === 0);
+            const isLast = (currentQuestionIndex === quizData.length - 1);
+            document.getElementById('nextBtn').classList.toggle('hidden', isLast);
+            document.getElementById('submitBtn').classList.toggle('hidden', !isLast);
+        }
+
+        document.getElementById('prevBtn').onclick = () => { currentQuestionIndex--; showQuestion(); };
+        document.getElementById('nextBtn').onclick = () => {
+            if (!userAnswers[currentQuestionIndex]) return alert("請先選擇答案！");
+            currentQuestionIndex++; showQuestion();
+        };
+
+        // --- 本次升級：送出的同時存到雲端 ---
+        document.getElementById('submitBtn').onclick = async () => {
+            if (!userAnswers[currentQuestionIndex]) return alert("請完成最後一題！");
+
+            let score = 0;
+            let reviewHtml = "<h3>錯題檢討：</h3>";
+            let hasWrongAnswer = false;
+            const scorePerQuestion = Math.round(100 / quizData.length);
+
+            quizData.forEach((item, index) => {
+                if (userAnswers[index] === item.correct) { score += scorePerQuestion; } 
+                else {
+                    hasWrongAnswer = true;
+                    reviewHtml += `<div style='background:#f8d7da; padding:10px; border-radius:6px; margin-bottom:10px;'>
+                        <b>第 ${index+1} 題：${item.q}</b><br>
+                        您的答案：${(userAnswers[index] || '未作答').toUpperCase()}<br>
+                        正確答案：${item.correct.toUpperCase()}</div>`;
+                }
+            });
+            if (score > 100 || (score > 98 && score < 100 && !hasWrongAnswer)) score = 100;
+
+            // 【關鍵：將成績存入 Firebase】
+            try {
+                await db.collection("scores").add({
+                    name: examineeNameInput.value,
+                    score: score,
+                    submitTime: new Date()
+                });
+                console.log("成績已成功上傳雲端！");
+            } catch (error) {
+                console.error("上傳失敗：", error);
+            }
+
+            document.getElementById('finalScore').innerText = score + " 分";
+            document.getElementById('wrongAnswersReview').innerHTML = hasWrongAnswer ? reviewHtml : "<h3>太棒了！全數答對！🎉</h3>";
+            step3.classList.add('hidden'); step4.classList.remove('hidden');
+        };
+    </script>
+</body>
+</html>
