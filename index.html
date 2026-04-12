@@ -3,114 +3,81 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>線上選擇題測驗</title>
+    <title>測驗後台管理系統</title>
     <script src="https://www.gstatic.com/firebasejs/9.16.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.16.0/firebase-firestore-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.16.0/firebase-functions-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.16.0/firebase-auth-compat.js"></script> 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     
     <style>
-        body { font-family: "微軟正黑體", sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        body { font-family: "微軟正黑體", sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
         
-        .quiz-card { 
-            background-color: #ffffff; 
-            padding: 40px 60px; 
-            border-radius: 12px; 
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1); 
-            text-align: center; 
-            width: 350px; 
-            max-height: 80vh; 
-            overflow-y: auto;
-            min-height: 320px; 
-            display: flex; 
-            flex-direction: column; 
-            /* 從 flex-start 改為 center，內容垂直置中，整體看起來往下移 */
-            justify-content: center; 
+        .admin-card { 
+            background-color: #ffffff; padding: 40px 60px; border-radius: 12px; 
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1); text-align: center; 
+            width: 350px; min-height: 320px; display: flex; flex-direction: column; justify-content: center;
         }
+
+        .dashboard-card { width: 600px; justify-content: flex-start; padding: 30px 40px; }
         
         h1 { color: #333333; margin-bottom: 20px; margin-top: 0; }
-        
-        /* 統一中間內容的垂直高度地盤 */
-        .card-content-block {
-            min-height: 120px;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            margin-bottom: 10px;
-        }
-
-        /* 輸入框寬度固定為 230px，貼齊標題文字的寬度 */
         input { padding: 12px; font-size: 16px; border: 1px solid #cccccc; border-radius: 6px; margin-top: 10px; width: 230px; text-align: center; margin-left: auto; margin-right: auto; display: block; box-sizing: border-box; }
         
-        button { background-color: #007bff; color: white; border: none; padding: 12px 30px; font-size: 16px; border-radius: 6px; cursor: pointer; margin-top: 25px; font-weight: bold; transition: 0.3s; width: 90%; margin-left: auto; margin-right: auto; display: block; }
+        /* 預設藍色按鈕 */
+        button { background-color: #007bff; color: white; border: none; padding: 12px 30px; font-size: 16px; border-radius: 6px; cursor: pointer; margin-top: 25px; font-weight: bold; transition: 0.3s; width: 230px; margin-left: auto; margin-right: auto; display: block; }
         button:hover { background-color: #0056b3; }
-        button:disabled { background-color: #cccccc; cursor: not-allowed; }
         
-        /*.option-item { margin: 10px 0; padding: 12px; border: 1px solid #cccccc; border-radius: 6px; cursor: pointer; text-align: left; }*/
-        .option-item { 
-            margin: 10px 0; 
-            padding: 12px; 
-            border: 1px solid #cccccc; 
-            border-radius: 6px; 
-            cursor: pointer; 
-            text-align: justify; /* 選項如果很長，也讓它左右邊緣平整 */
-            line-height: 1.5;    /* 增加選項的行距 */
-        }
-        .option-item.selected { background-color: #d1ecf1 !important; border-color: #bee5eb !important; }
-        
-        /* 導覽按鈕樣式 (大小不變，但加上了置中的外掛包裝) */
-        button.nav-btn { width: 42%; display: inline-block; margin: 20px 2% 0 2%; padding: 12px 0; }
-        .hidden { display: none !important; }
+        /* 登出按鈕 (灰色) */
+        button.logout-btn { background-color: #6c757d; width: auto; padding: 8px 20px; margin-top: 0; margin-left: 0; margin-right: 0; }
+        button.logout-btn:hover { background-color: #5a6268; }
 
-        /* 針對長題目的閱讀優化 */
-        #questionTitle {
-            text-align: justify; /* 左右對齊 (分散對齊)，讓文字兩側邊緣平整 */
-            line-height: 1.5;    /* 增加行距，讓長篇文字不會全部擠在一起 */
-            font-size: 20px;     /* 稍微控制字體大小 */
-        }
+        /* 清空按鈕 (紅色警告) */
+        button.delete-all-btn { background-color: #dc3545; width: auto; padding: 8px 20px; margin-top: 0; margin-left: 0; margin-right: 0; }
+        button.delete-all-btn:hover { background-color: #c82333; }
+        
+        .hidden { display: none !important; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 12px; border-bottom: 1px solid #ddd; text-align: center; }
+        th { background-color: #f8f9fa; color: #333; }
     </style>
 </head>
 <body>
 
-    <div class="quiz-card" id="step1-captcha">
-        <h1>歡迎來到測驗系統</h1>
-        <div class="card-content-block">
-            <label style="font-size: 18px; font-weight: bold;">請輸入驗證碼</label>
-            <input type="text" id="captchaInput">
+    <div class="admin-card" id="login-section">
+        <h1>後台登入</h1>
+        <div style="min-height: 120px; display: flex; flex-direction: column; justify-content: center;">
+            <input type="email" id="emailInput" placeholder="請輸入帳號 (Email)">
+            <input type="password" id="passwordInput" placeholder="請輸入密碼">
         </div>
-        <div style="text-align: center;">
-            <button id="verifyBtn" class="nav-btn">進入系統</button>
-        </div>
+        <button id="loginBtn">登入</button>
     </div>
 
-    <div class="quiz-card hidden" id="step2-name">
-        <h1>歡迎來到測驗系統</h1>
-        <div class="card-content-block">
-            <label style="font-size: 18px; font-weight: bold;">請輸入名字</label>
-            <input type="text" id="examineeName">
+    <div class="admin-card dashboard-card hidden" id="dashboard-section">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #eee; padding-bottom: 15px; margin-bottom: 15px;">
+            <h1 style="margin: 0;">測驗成績總覽</h1>
+            
+            <div style="display: flex; gap: 10px;">
+                <button id="deleteAllBtn" class="delete-all-btn">🗑️ 清空成績</button>
+                <button id="logoutBtn" class="logout-btn">登出系統</button>
+            </div>
         </div>
-        <div style="text-align: center;">
-            <button id="startBtn" class="nav-btn">開始測驗</button>
-        </div>
-    </div>
-
-    <div class="quiz-card hidden" id="step3-quiz">
-        <h2 id="questionTitle" style="color: #333333; margin-bottom: 15px;">題目載入中...</h2>
-        <div id="options"></div>
-        <div style="text-align: center;">
-            <button id="prevBtn" class="nav-btn hidden">上一題</button>
-            <button id="nextBtn" class="nav-btn">下一題</button>
-            <button id="submitBtn" class="nav-btn hidden" style="background-color: #28a745;">完成送出</button>
-        </div>
-    </div>
-
-    <div class="quiz-card hidden" id="step4-result">
-        <h1>測驗結束</h1>
-        <h2 id="finalScore" style="font-size: 60px; color: #dc3545; margin: 10px 0;">0 分</h2>
-        <div id="wrongAnswersReview" style="text-align: left; margin-top: 20px; border-top: 1px solid #eee; padding-top: 15px;"></div>
+        
+        <table>
+            <thead>
+                <tr>
+                    <th>測驗時間</th>
+                    <th>學生姓名</th>
+                    <th>測驗分數</th>
+                </tr>
+            </thead>
+            <tbody id="scoreTableBody">
+                </tbody>
+        </table>
     </div>
 
     <script>
+        // 你的專屬 Firebase 代碼 (完全保留)
         const firebaseConfig = {
             apiKey: "AIzaSyDzaXCw8sOINJXt2NBEbmr240B9VOqJkjc",
             authDomain: "quiz-system-d5c69.firebaseapp.com",
@@ -122,126 +89,124 @@
 
         firebase.initializeApp(firebaseConfig);
         const db = firebase.firestore();
-        const functions = firebase.functions(); 
+        const auth = firebase.auth(); 
 
-        const quizData = [
-            { q: "詐騙集團透過針對性釣魚來使受害者連到假網站受騙；而於企業環境中，此種攻擊的主要目的為何？", a: "讓伺服器停止運作", b: "對不特定員工發送假訊息", c: "偽冒企業內部網站以騙取帳號密碼", d: "闖入辦公室偷東西" },
-            { q: "在企業資安觀念中，將個人帳號密碼交由他人代為操作違反了哪項核心原則？", a: "零信任架構原則", b: "落實職務代理原則", c: "成本效益原則", d: "可用性原則" },
-            { q: "何謂「MFA 疲勞攻擊」？", a: "忘記帶手機無法驗證", b: "過多的登入請求導致系統當機", c: "一直被要求定期更改密碼", d: "駭客頻繁發送驗證請求，使受害者疏忽按下「同意」" },
-            { q: "為了對抗社交工程中的「日常慣性」，企業應訓練員工具備哪種能力？", a: "記下所有內外部聯絡人姓名、電話、Email", b: "拒絕所有來自外部的信件，只收公司內部員工的信件", c: "在面對異常要求時先冷靜思考並雙重查證", d: "加速作業處理以應對大量工作" },
-            { q: "在高階主管偽冒攻擊中，攻擊者最常偽裝成哪種身分？", a: "離職的老員工回公司拿東西", b: "大樓管理員送包裹時潛入公司", c: "執行長或高層下達緊急指令", d: "新進實習生要求重設密碼" },
-            { q: "「零信任架構」的核心精神為何？", a: "永不信任，始終驗證", b: "只要是公司員工都十分信任", c: "禁止與任何廠商接觸", d: "買一台不會被攻擊的防火牆設備" },
-            { q: "受害者透過 165 打詐儀表板才發現自己受害。這強調了企業在資安事件應變中哪項工作的重要性？", a: "考勤管理", b: "門禁管理", c: "資產盤點", d: "威脅情資共享" },
-            { q: "受害者在取貨排隊時因為人潮壓力而匆忙付款，這是利用了哪種心理陷阱？", a: "技術上的漏洞攻擊", b: "利用情境造成的心理壓力", c: "假冒高階主管命令", d: "刻意建立的信任關係" },
-            { q: "在悠遊卡釣魚信件案例中，攻擊者設計的網址為 http://g.e-invocepltc-nte.com/tw/login.html。企業員工應如何判別是否為釣魚詐騙？", a: "只要網頁載入速度快，代表為可信的官方網站", b: "仔細核對網址中的域名是否與官方公布的一致", c: "確認網頁是否有播放音樂", d: "檢查網頁上的Logo商標是否清晰正確" },
-            { q: "許多受害者在社群媒體看到中獎貼文後，貪念壓過理智，失去判斷。這在企業資安意識中說明了：", a: "情緒激發會導致認知決策能力下降", b: "所有的社群媒體貼文都是惡意的", c: "一定是受害者手機的問題", d: "必須學好程式設計才能防範" }
-        ];
+        const loginSection = document.getElementById('login-section');
+        const dashboardSection = document.getElementById('dashboard-section');
 
-        let currentQuestionIndex = 0;
-        let userAnswers = new Array(quizData.length).fill(null);
-
-        const step1 = document.getElementById('step1-captcha');
-        const step2 = document.getElementById('step2-name');
-        const step3 = document.getElementById('step3-quiz');
-        const step4 = document.getElementById('step4-result'); 
-
-        document.getElementById('verifyBtn').onclick = async () => {
-            const btn = document.getElementById('verifyBtn');
-            btn.innerText = "驗證中...";
-            btn.disabled = true;
-
-            try {
-                const verifyCaptcha = functions.httpsCallable('verifyCaptcha');
-                const result = await verifyCaptcha({ code: document.getElementById('captchaInput').value.trim() });
-                
-                if (result.data.success) {
-                    step1.classList.add('hidden'); step2.classList.remove('hidden');
-                } else {
-                    Swal.fire({ icon: 'error', title: '驗證碼錯誤，請重新確認', confirmButtonColor: '#007bff', heightAuto: false });
-                    btn.innerText = "進入系統";
-                    btn.disabled = false;
-                }
-            } catch (error) {
-                alert("網路連線錯誤");
-                btn.innerText = "進入系統";
-                btn.disabled = false;
+        // 監聽登入狀態
+        auth.onAuthStateChanged((user) => {
+            if (user) {
+                loginSection.classList.add('hidden');
+                dashboardSection.classList.remove('hidden');
+                loadScores();
+            } else {
+                loginSection.classList.remove('hidden');
+                dashboardSection.classList.add('hidden');
             }
-        };
+        });
 
-        document.getElementById('startBtn').onclick = () => {
-            if (document.getElementById('examineeName').value.trim() === "")
-            return Swal.fire({ icon: 'warning', title: '請輸入名字', confirmButtonColor: '#007bff', heightAuto: false })
-            step2.classList.add('hidden'); step3.classList.remove('hidden');
-            showQuestion();
-        };
+        // 登入邏輯
+        document.getElementById('loginBtn').onclick = () => {
+            const email = document.getElementById('emailInput').value.trim();
+            const password = document.getElementById('passwordInput').value.trim();
+            
+            if(!email || !password) return Swal.fire({ icon: 'warning', title: '請輸入帳號密碼', heightAuto: false });
 
-        function showQuestion() {
-            const data = quizData[currentQuestionIndex];
-            document.getElementById('questionTitle').innerText = `第 ${currentQuestionIndex + 1} 題：${data.q}`;
-            const optionsDiv = document.getElementById('options');
-            optionsDiv.innerHTML = ''; 
-            ['a','b','c','d'].forEach(letter => {
-                const item = document.createElement('div');
-                item.className = 'option-item' + (userAnswers[currentQuestionIndex] === letter ? ' selected' : '');
-                item.innerText = `${letter.toUpperCase()}. ${data[letter]}`;
-                item.onclick = () => { userAnswers[currentQuestionIndex] = letter; showQuestion(); };
-                optionsDiv.appendChild(item);
-            });
-            document.getElementById('prevBtn').classList.toggle('hidden', currentQuestionIndex === 0);
-            const isLast = (currentQuestionIndex === quizData.length - 1);
-            document.getElementById('nextBtn').classList.toggle('hidden', isLast);
-            document.getElementById('submitBtn').classList.toggle('hidden', !isLast);
-        }
-
-        document.getElementById('prevBtn').onclick = () => { currentQuestionIndex--; showQuestion(); };
-        document.getElementById('nextBtn').onclick = () => {
-            if (!userAnswers[currentQuestionIndex]) 
-            return Swal.fire({ icon: 'info', title: '請先選擇一個答案再進入下一題', confirmButtonColor: '#007bff', heightAuto: false });
-            currentQuestionIndex++; showQuestion();
-        };
-
-        document.getElementById('submitBtn').onclick = async () => {
-            if (!userAnswers[currentQuestionIndex]) 
-            return Swal.fire({ icon: 'info', title: '請完成最後一題再送出', confirmButtonColor: '#007bff', heightAuto: false });
-
-            const btn = document.getElementById('submitBtn');
-            btn.innerText = "送出中...";
-            btn.disabled = true;
-
-            try {
-                const submitQuiz = functions.httpsCallable('submitQuiz');
-                const result = await submitQuiz({
-                    name: document.getElementById('examineeName').value,
-                    answers: userAnswers
+            auth.signInWithEmailAndPassword(email, password)
+                .then(() => {
+                    Swal.fire({ icon: 'success', title: '登入成功', timer: 1500, showConfirmButton: false, heightAuto: false });
+                })
+                .catch((error) => {
+                    Swal.fire({ icon: 'error', title: '登入失敗', text: '帳號或密碼錯誤！', heightAuto: false });
                 });
+        };
 
-                const data = result.data; 
-                document.getElementById('finalScore').innerText = data.score + " 分";
+        // 登出邏輯
+        document.getElementById('logoutBtn').onclick = () => {
+            auth.signOut().then(() => {
+                document.getElementById('emailInput').value = '';
+                document.getElementById('passwordInput').value = '';
+            });
+        };
 
-                if (data.hasWrongAnswer) {
-                    let reviewHtml = "<h3 style='color:#333; margin-top:0;'>錯題檢討：</h3>";
-                    data.reviewData.forEach(item => {
-                        reviewHtml += `
-                        <div style='background:#f8d7da; padding:12px; border-radius:6px; margin-bottom: 10px;'>
-                            <b style='color:#721c24; display:block; margin-bottom:5px;'>第 ${item.questionNum} 題：${item.questionText}</b>
-                            <span style='color:#721c24;'>❌ 您的答案：${item.userAnswer.toUpperCase()}</span><br>
-                            <span style='color:#155724; font-weight:bold;'>✅ 正確答案：${item.correctAnswerText}</span>
-                        </div>`;
-                    });
-                    document.getElementById('wrongAnswersReview').innerHTML = reviewHtml;
-                } else {
-                    document.getElementById('wrongAnswersReview').innerHTML = "<h3 style='color:#28a745; text-align:center;'>太棒了！全數答對！🎉</h3>";
+        // ★★★ 本次新增：清空成績邏輯 ★★★
+        document.getElementById('deleteAllBtn').onclick = () => {
+            // 雙重確認的危險警告視窗
+            Swal.fire({
+                title: '確定要清空所有成績嗎？',
+                text: "⚠️ 警告：這個動作無法復原！",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc3545',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: '是的，全部刪除！',
+                cancelButtonText: '取消',
+                heightAuto: false
+            }).then(async (result) => {
+                // 如果管理者按下「是的，全部刪除」
+                if (result.isConfirmed) {
+                    try {
+                        const snapshot = await db.collection("scores").get();
+                        
+                        if (snapshot.empty) {
+                            return Swal.fire({ icon: 'info', title: '目前沒有成績可以刪除', heightAuto: false });
+                        }
+
+                        // 使用 Firebase 的 batch (批次) 功能一次刪除所有抓到的資料
+                        const batch = db.batch();
+                        snapshot.docs.forEach((doc) => {
+                            batch.delete(doc.ref);
+                        });
+                        await batch.commit();
+
+                        Swal.fire({ icon: 'success', title: '已成功清空所有成績！', heightAuto: false });
+                        loadScores(); // 重新整理表格
+                    } catch (error) {
+                        console.error("刪除失敗:", error);
+                        Swal.fire({ icon: 'error', title: '刪除失敗，請稍後再試', heightAuto: false });
+                    }
+                }
+            });
+        };
+
+        // 抓取成績的函數
+        async function loadScores() {
+            const tableBody = document.getElementById('scoreTableBody');
+            tableBody.innerHTML = '<tr><td colspan="3">載入成績中...</td></tr>';
+
+            try {
+                const snapshot = await db.collection("scores").orderBy("submitTime", "desc").get();
+                tableBody.innerHTML = ''; 
+
+                if (snapshot.empty) {
+                    tableBody.innerHTML = '<tr><td colspan="3">目前還沒有任何成績紀錄喔！</td></tr>';
+                    return;
                 }
 
-                step3.classList.add('hidden'); 
-                step4.classList.remove('hidden');
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    let timeString = "未知時間";
+                    if (data.submitTime) {
+                        const date = data.submitTime.toDate();
+                        timeString = `${date.getMonth()+1}/${date.getDate()} ${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
+                    }
+                    
+                    tableBody.innerHTML += `
+                        <tr>
+                            <td>${timeString}</td>
+                            <td><b>${data.name}</b></td>
+                            <td style="color: ${data.score >= 60 ? '#28a745' : '#dc3545'}; font-weight: bold;">
+                                ${data.score} 分
+                            </td>
+                        </tr>
+                    `;
+                });
             } catch (error) {
-                console.error("批改失敗：", error);
-                alert("伺服器繁忙中，請稍後再試！");
-                btn.innerText = "完成送出";
-                btn.disabled = false;
+                console.error("讀取成績失敗:", error);
+                tableBody.innerHTML = '<tr><td colspan="3" style="color: red;">讀取失敗，請確認權限設定。</td></tr>';
             }
-        };
+        }
     </script>
 </body>
 </html>
