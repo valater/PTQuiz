@@ -6,7 +6,8 @@
     <title>測驗後台管理系統</title>
     <script src="https://www.gstatic.com/firebasejs/9.16.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.16.0/firebase-firestore-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.16.0/firebase-auth-compat.js"></script> <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.16.0/firebase-auth-compat.js"></script> 
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     
     <style>
         body { font-family: "微軟正黑體", sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
@@ -17,19 +18,25 @@
             width: 350px; min-height: 320px; display: flex; flex-direction: column; justify-content: center;
         }
 
-        /* 儀表板設計寬一點 */
         .dashboard-card { width: 600px; justify-content: flex-start; padding: 30px 40px; }
         
         h1 { color: #333333; margin-bottom: 20px; margin-top: 0; }
         input { padding: 12px; font-size: 16px; border: 1px solid #cccccc; border-radius: 6px; margin-top: 10px; width: 230px; text-align: center; margin-left: auto; margin-right: auto; display: block; box-sizing: border-box; }
+        
+        /* 預設藍色按鈕 */
         button { background-color: #007bff; color: white; border: none; padding: 12px 30px; font-size: 16px; border-radius: 6px; cursor: pointer; margin-top: 25px; font-weight: bold; transition: 0.3s; width: 230px; margin-left: auto; margin-right: auto; display: block; }
         button:hover { background-color: #0056b3; }
-        button.logout-btn { background-color: #dc3545; width: auto; padding: 8px 20px; margin-top: 0; margin-left: auto; margin-right: 0; }
-        button.logout-btn:hover { background-color: #c82333; }
+        
+        /* 登出按鈕 (灰色) */
+        button.logout-btn { background-color: #6c757d; width: auto; padding: 8px 20px; margin-top: 0; margin-left: 0; margin-right: 0; }
+        button.logout-btn:hover { background-color: #5a6268; }
+
+        /* 清空按鈕 (紅色警告) */
+        button.delete-all-btn { background-color: #dc3545; width: auto; padding: 8px 20px; margin-top: 0; margin-left: 0; margin-right: 0; }
+        button.delete-all-btn:hover { background-color: #c82333; }
         
         .hidden { display: none !important; }
         
-        /* 成績表格樣式 */
         table { width: 100%; border-collapse: collapse; margin-top: 20px; }
         th, td { padding: 12px; border-bottom: 1px solid #ddd; text-align: center; }
         th { background-color: #f8f9fa; color: #333; }
@@ -49,7 +56,11 @@
     <div class="admin-card dashboard-card hidden" id="dashboard-section">
         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #eee; padding-bottom: 15px; margin-bottom: 15px;">
             <h1 style="margin: 0;">測驗成績總覽</h1>
-            <button id="logoutBtn" class="logout-btn">登出系統</button>
+            
+            <div style="display: flex; gap: 10px;">
+                <button id="deleteAllBtn" class="delete-all-btn">🗑️ 清空成績</button>
+                <button id="logoutBtn" class="logout-btn">登出系統</button>
+            </div>
         </div>
         
         <table>
@@ -66,7 +77,7 @@
     </div>
 
     <script>
-        // ★★★ 請把你的 Firebase 代碼貼回這裡 ★★★
+        // 你的專屬 Firebase 代碼 (完全保留)
         const firebaseConfig = {
             apiKey: "AIzaSyDzaXCw8sOINJXt2NBEbmr240B9VOqJkjc",
             authDomain: "quiz-system-d5c69.firebaseapp.com",
@@ -78,33 +89,30 @@
 
         firebase.initializeApp(firebaseConfig);
         const db = firebase.firestore();
-        const auth = firebase.auth(); // 啟動身分驗證功能
+        const auth = firebase.auth(); 
 
         const loginSection = document.getElementById('login-section');
         const dashboardSection = document.getElementById('dashboard-section');
 
-        // 1. 監聽登入狀態 (這是 Firebase 最強大的魔法)
+        // 監聽登入狀態
         auth.onAuthStateChanged((user) => {
             if (user) {
-                // 如果有登入，隱藏登入畫面，顯示儀表板，並去抓成績
                 loginSection.classList.add('hidden');
                 dashboardSection.classList.remove('hidden');
                 loadScores();
             } else {
-                // 如果沒登入，隱藏儀表板，顯示登入畫面
                 loginSection.classList.remove('hidden');
                 dashboardSection.classList.add('hidden');
             }
         });
 
-        // 2. 登入按鈕邏輯
+        // 登入邏輯
         document.getElementById('loginBtn').onclick = () => {
             const email = document.getElementById('emailInput').value.trim();
             const password = document.getElementById('passwordInput').value.trim();
             
             if(!email || !password) return Swal.fire({ icon: 'warning', title: '請輸入帳號密碼', heightAuto: false });
 
-            // 呼叫 Firebase 登入
             auth.signInWithEmailAndPassword(email, password)
                 .then(() => {
                     Swal.fire({ icon: 'success', title: '登入成功', timer: 1500, showConfirmButton: false, heightAuto: false });
@@ -114,24 +122,62 @@
                 });
         };
 
-        // 3. 登出按鈕邏輯
+        // 登出邏輯
         document.getElementById('logoutBtn').onclick = () => {
             auth.signOut().then(() => {
-                // 清空輸入框
                 document.getElementById('emailInput').value = '';
                 document.getElementById('passwordInput').value = '';
             });
         };
 
-        // 4. 抓取成績的函數 (只有登入後才會執行)
+        // ★★★ 本次新增：清空成績邏輯 ★★★
+        document.getElementById('deleteAllBtn').onclick = () => {
+            // 雙重確認的危險警告視窗
+            Swal.fire({
+                title: '確定要清空所有成績嗎？',
+                text: "⚠️ 警告：這個動作無法復原！",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc3545',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: '是的，全部刪除！',
+                cancelButtonText: '取消',
+                heightAuto: false
+            }).then(async (result) => {
+                // 如果管理者按下「是的，全部刪除」
+                if (result.isConfirmed) {
+                    try {
+                        const snapshot = await db.collection("scores").get();
+                        
+                        if (snapshot.empty) {
+                            return Swal.fire({ icon: 'info', title: '目前沒有成績可以刪除', heightAuto: false });
+                        }
+
+                        // 使用 Firebase 的 batch (批次) 功能一次刪除所有抓到的資料
+                        const batch = db.batch();
+                        snapshot.docs.forEach((doc) => {
+                            batch.delete(doc.ref);
+                        });
+                        await batch.commit();
+
+                        Swal.fire({ icon: 'success', title: '已成功清空所有成績！', heightAuto: false });
+                        loadScores(); // 重新整理表格
+                    } catch (error) {
+                        console.error("刪除失敗:", error);
+                        Swal.fire({ icon: 'error', title: '刪除失敗，請稍後再試', heightAuto: false });
+                    }
+                }
+            });
+        };
+
+        // 抓取成績的函數
         async function loadScores() {
             const tableBody = document.getElementById('scoreTableBody');
             tableBody.innerHTML = '<tr><td colspan="3">載入成績中...</td></tr>';
 
             try {
-                // 依照 submitTime 遞減排序 (最新的在最上面)
                 const snapshot = await db.collection("scores").orderBy("submitTime", "desc").get();
-                tableBody.innerHTML = ''; // 清空載入中提示
+                tableBody.innerHTML = ''; 
 
                 if (snapshot.empty) {
                     tableBody.innerHTML = '<tr><td colspan="3">目前還沒有任何成績紀錄喔！</td></tr>';
@@ -140,14 +186,12 @@
 
                 snapshot.forEach(doc => {
                     const data = doc.data();
-                    // 處理時間格式
                     let timeString = "未知時間";
                     if (data.submitTime) {
                         const date = data.submitTime.toDate();
                         timeString = `${date.getMonth()+1}/${date.getDate()} ${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
                     }
                     
-                    // 將資料塞進表格
                     tableBody.innerHTML += `
                         <tr>
                             <td>${timeString}</td>
