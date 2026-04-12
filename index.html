@@ -7,6 +7,7 @@
     <script src="https://www.gstatic.com/firebasejs/9.16.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.16.0/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.16.0/firebase-functions-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     
     <style>
         body { font-family: "微軟正黑體", sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
@@ -25,9 +26,8 @@
 <body>
 
     <div class="quiz-card" id="step1-captcha">
-        <h1>課堂測驗登入</h1>
-        <p style="color: #666;">請輸入老師提供的課堂驗證碼：</p>
-        <input type="text" id="captchaInput" placeholder="請輸入驗證碼">
+        <h1>歡迎來到測驗系統</h1>
+        <div><label style="font-size: 18px; font-weight: bold;">請輸入驗證碼：</label><br><input type="text" id="captchaInput"></div>
         <br><button id="verifyBtn">進入系統</button>
     </div>
 
@@ -96,7 +96,7 @@
                 if (result.data.success) {
                     step1.classList.add('hidden'); step2.classList.remove('hidden');
                 } else {
-                    alert("驗證碼錯誤！");
+                    Swal.fire({ icon: 'error', title: '哎呀！', text: '驗證碼錯誤，請重新確認！', confirmButtonColor: '#007bff' });
                     btn.innerText = "進入系統";
                     btn.disabled = false;
                 }
@@ -142,7 +142,7 @@
             if (!userAnswers[currentQuestionIndex]) return alert("請完成最後一題！");
 
             const btn = document.getElementById('submitBtn');
-            btn.innerText = "雲端批改中...";
+            btn.innerText = "送出中...";
             btn.disabled = true;
 
             try {
