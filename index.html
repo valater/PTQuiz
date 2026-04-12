@@ -11,10 +11,22 @@
     
     <style>
         body { font-family: "微軟正黑體", sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
-        .quiz-card { background-color: #ffffff; padding: 40px 60px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1); text-align: center; width: 350px; max-height: 80vh; overflow-y: auto; }
+        .quiz-card { 
+                background-color: #ffffff; 
+                padding: 40px 60px; 
+                border-radius: 12px; 
+                box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1); 
+                text-align: center; 
+                width: 350px; 
+                max-height: 80vh; 
+                overflow-y: auto;
+                min-height: 280px; 
+                display: flex; 
+                flex-direction: column; 
+                justify-content: center; }
         h1 { color: #333333; margin-bottom: 20px; }
-        input { padding: 12px; font-size: 16px; border: 1px solid #cccccc; border-radius: 6px; margin-top: 10px; width: 80%; text-align: center; }
-        button { background-color: #007bff; color: white; border: none; padding: 12px 30px; font-size: 16px; border-radius: 6px; cursor: pointer; margin-top: 25px; font-weight: bold; transition: 0.3s; width: 90%; }
+        input { padding: 12px; font-size: 16px; border: 1px solid #cccccc; border-radius: 6px; margin-top: 10px; width: 80%; text-align: center; margin-left: auto; margin-right: auto; display: block; }
+        button { background-color: #007bff; color: white; border: none; padding: 12px 30px; font-size: 16px; border-radius: 6px; cursor: pointer; margin-top: 25px; font-weight: bold; transition: 0.3s; width: 90%; margin-left: auto; margin-right: auto; display: block; }
         button:hover { background-color: #0056b3; }
         button:disabled { background-color: #cccccc; cursor: not-allowed; }
         .option-item { margin: 10px 0; padding: 12px; border: 1px solid #cccccc; border-radius: 6px; cursor: pointer; text-align: left; }
@@ -27,13 +39,13 @@
 
     <div class="quiz-card" id="step1-captcha">
         <h1>歡迎來到測驗系統</h1>
-        <div><label style="font-size: 18px; font-weight: bold;">請輸入驗證碼：</label><br><input type="text" id="captchaInput"></div>
+        <div><label style="font-size: 18px; font-weight: bold;">請輸入驗證碼</label><br><input type="text" id="captchaInput"></div>
         <br><button id="verifyBtn">進入系統</button>
     </div>
 
     <div class="quiz-card hidden" id="step2-name">
         <h1>歡迎來到測驗系統</h1>
-        <div><label style="font-size: 18px; font-weight: bold;">請輸入考生姓名：</label><br><input type="text" id="examineeName"></div>
+        <div><label style="font-size: 18px; font-weight: bold;">請輸入名字</label><br><input type="text" id="examineeName"></div>
         <button id="startBtn">開始測驗</button>
     </div>
 
@@ -96,7 +108,7 @@
                 if (result.data.success) {
                     step1.classList.add('hidden'); step2.classList.remove('hidden');
                 } else {
-                    Swal.fire({ icon: 'error', title: '哎呀！', text: '驗證碼錯誤，請重新確認！', confirmButtonColor: '#007bff' });
+                    Swal.fire({ icon: 'error', title: '驗證碼錯誤，請重新確認', confirmButtonColor: '#007bff', heightAuto: false });
                     btn.innerText = "進入系統";
                     btn.disabled = false;
                 }
@@ -108,7 +120,8 @@
         };
 
         document.getElementById('startBtn').onclick = () => {
-            if (document.getElementById('examineeName').value.trim() === "") return alert("請輸入姓名！");
+            if (document.getElementById('examineeName').value.trim() === "")
+            return Swal.fire({ icon: 'warning', title: '請輸入名字', confirmButtonColor: '#007bff', heightAuto: false })
             step2.classList.add('hidden'); step3.classList.remove('hidden');
             showQuestion();
         };
@@ -133,13 +146,15 @@
 
         document.getElementById('prevBtn').onclick = () => { currentQuestionIndex--; showQuestion(); };
         document.getElementById('nextBtn').onclick = () => {
-            if (!userAnswers[currentQuestionIndex]) return alert("請先選擇答案！");
+            if (!userAnswers[currentQuestionIndex]) 
+            return Swal.fire({ icon: 'info', title: '請先選擇一個答案再進入下一題', confirmButtonColor: '#007bff', heightAuto: false });
             currentQuestionIndex++; showQuestion();
         };
 
         // 交卷邏輯：把答案傳給雲端算分
         document.getElementById('submitBtn').onclick = async () => {
-            if (!userAnswers[currentQuestionIndex]) return alert("請完成最後一題！");
+            if (!userAnswers[currentQuestionIndex]) 
+            return Swal.fire({ icon: 'info', title: '請完成最後一題再送出', confirmButtonColor: '#007bff', heightAuto: false });
 
             const btn = document.getElementById('submitBtn');
             btn.innerText = "送出中...";
