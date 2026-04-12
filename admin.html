@@ -3,79 +3,60 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>測驗系統後台管理</title>
+    <title>測驗後台管理系統</title>
     <script src="https://www.gstatic.com/firebasejs/9.16.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.16.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.16.0/firebase-auth-compat.js"></script> <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
     <style>
-        body {
-            font-family: "微軟正黑體", sans-serif;
-            background-color: #f4f6f9;
-            padding: 40px;
-            margin: 0;
-            display: flex;
-            justify-content: center;
+        body { font-family: "微軟正黑體", sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        
+        .admin-card { 
+            background-color: #ffffff; padding: 40px 60px; border-radius: 12px; 
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1); text-align: center; 
+            width: 350px; min-height: 320px; display: flex; flex-direction: column; justify-content: center;
         }
-        .admin-container {
-            background-color: #ffffff;
-            padding: 30px 40px;
-            border-radius: 12px;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
-            width: 100%;
-            max-width: 800px; /* 限制表格最大寬度 */
-        }
-        h1 {
-            color: #333333;
-            text-align: center;
-            margin-bottom: 30px;
-            border-bottom: 2px solid #007bff;
-            padding-bottom: 15px;
-        }
-        /* 表格的精美設計 */
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 20px;
-        }
-        th, td {
-            padding: 15px;
-            text-align: left;
-            border-bottom: 1px solid #eeeeee;
-        }
-        th {
-            background-color: #f8f9fa;
-            color: #495057;
-            font-weight: bold;
-        }
-        tr:hover {
-            background-color: #fdfdfe; /* 滑鼠移過去微微變色 */
-        }
-        .score-high {
-            color: #28a745;
-            font-weight: bold;
-        }
-        .score-low {
-            color: #dc3545;
-            font-weight: bold;
-        }
-        #loadingMsg {
-            text-align: center;
-            color: #6c757d;
-            font-style: italic;
-        }
+
+        /* 儀表板設計寬一點 */
+        .dashboard-card { width: 600px; justify-content: flex-start; padding: 30px 40px; }
+        
+        h1 { color: #333333; margin-bottom: 20px; margin-top: 0; }
+        input { padding: 12px; font-size: 16px; border: 1px solid #cccccc; border-radius: 6px; margin-top: 10px; width: 230px; text-align: center; margin-left: auto; margin-right: auto; display: block; box-sizing: border-box; }
+        button { background-color: #007bff; color: white; border: none; padding: 12px 30px; font-size: 16px; border-radius: 6px; cursor: pointer; margin-top: 25px; font-weight: bold; transition: 0.3s; width: 230px; margin-left: auto; margin-right: auto; display: block; }
+        button:hover { background-color: #0056b3; }
+        button.logout-btn { background-color: #dc3545; width: auto; padding: 8px 20px; margin-top: 0; margin-left: auto; margin-right: 0; }
+        button.logout-btn:hover { background-color: #c82333; }
+        
+        .hidden { display: none !important; }
+        
+        /* 成績表格樣式 */
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 12px; border-bottom: 1px solid #ddd; text-align: center; }
+        th { background-color: #f8f9fa; color: #333; }
     </style>
 </head>
 <body>
 
-    <div class="admin-container">
-        <h1>👨‍🏫 學生成績總覽</h1>
-        
-        <div id="loadingMsg">正在從雲端讀取成績資料...</div>
+    <div class="admin-card" id="login-section">
+        <h1>後台登入</h1>
+        <div style="min-height: 120px; display: flex; flex-direction: column; justify-content: center;">
+            <input type="email" id="emailInput" placeholder="請輸入帳號 (Email)">
+            <input type="password" id="passwordInput" placeholder="請輸入密碼">
+        </div>
+        <button id="loginBtn">登入</button>
+    </div>
 
-        <table id="scoreTable" style="display: none;">
+    <div class="admin-card dashboard-card hidden" id="dashboard-section">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #eee; padding-bottom: 15px; margin-bottom: 15px;">
+            <h1 style="margin: 0;">測驗成績總覽</h1>
+            <button id="logoutBtn" class="logout-btn">登出系統</button>
+        </div>
+        
+        <table>
             <thead>
                 <tr>
                     <th>測驗時間</th>
-                    <th>考生姓名</th>
+                    <th>學生姓名</th>
                     <th>測驗分數</th>
                 </tr>
             </thead>
@@ -85,7 +66,7 @@
     </div>
 
     <script>
-        // 【重要：請再次將你的 Firebase 代碼貼到這裡】
+        // ★★★ 請把你的 Firebase 代碼貼回這裡 ★★★
         const firebaseConfig = {
             apiKey: "AIzaSyDzaXCw8sOINJXt2NBEbmr240B9VOqJkjc",
             authDomain: "quiz-system-d5c69.firebaseapp.com",
@@ -95,66 +76,93 @@
             appId: "1:907334702852:web:dabd8872d8e03f9a21a251"
         };
 
-        // 初始化 Firebase
         firebase.initializeApp(firebaseConfig);
         const db = firebase.firestore();
+        const auth = firebase.auth(); // 啟動身分驗證功能
 
-        // 抓取畫面上的表格元件
-        const tableBody = document.getElementById('scoreTableBody');
-        const scoreTable = document.getElementById('scoreTable');
-        const loadingMsg = document.getElementById('loadingMsg');
+        const loginSection = document.getElementById('login-section');
+        const dashboardSection = document.getElementById('dashboard-section');
 
-        // 建立一個函式來向 Firebase 要資料
-        async function fetchScores() {
+        // 1. 監聽登入狀態 (這是 Firebase 最強大的魔法)
+        auth.onAuthStateChanged((user) => {
+            if (user) {
+                // 如果有登入，隱藏登入畫面，顯示儀表板，並去抓成績
+                loginSection.classList.add('hidden');
+                dashboardSection.classList.remove('hidden');
+                loadScores();
+            } else {
+                // 如果沒登入，隱藏儀表板，顯示登入畫面
+                loginSection.classList.remove('hidden');
+                dashboardSection.classList.add('hidden');
+            }
+        });
+
+        // 2. 登入按鈕邏輯
+        document.getElementById('loginBtn').onclick = () => {
+            const email = document.getElementById('emailInput').value.trim();
+            const password = document.getElementById('passwordInput').value.trim();
+            
+            if(!email || !password) return Swal.fire({ icon: 'warning', title: '請輸入帳號密碼', heightAuto: false });
+
+            // 呼叫 Firebase 登入
+            auth.signInWithEmailAndPassword(email, password)
+                .then(() => {
+                    Swal.fire({ icon: 'success', title: '登入成功', timer: 1500, showConfirmButton: false, heightAuto: false });
+                })
+                .catch((error) => {
+                    Swal.fire({ icon: 'error', title: '登入失敗', text: '帳號或密碼錯誤！', heightAuto: false });
+                });
+        };
+
+        // 3. 登出按鈕邏輯
+        document.getElementById('logoutBtn').onclick = () => {
+            auth.signOut().then(() => {
+                // 清空輸入框
+                document.getElementById('emailInput').value = '';
+                document.getElementById('passwordInput').value = '';
+            });
+        };
+
+        // 4. 抓取成績的函數 (只有登入後才會執行)
+        async function loadScores() {
+            const tableBody = document.getElementById('scoreTableBody');
+            tableBody.innerHTML = '<tr><td colspan="3">載入成績中...</td></tr>';
+
             try {
-                // 向 "scores" 這個資料夾要資料，並且依照時間由新到舊排序
+                // 依照 submitTime 遞減排序 (最新的在最上面)
                 const snapshot = await db.collection("scores").orderBy("submitTime", "desc").get();
-                
-                // 如果沒有資料
+                tableBody.innerHTML = ''; // 清空載入中提示
+
                 if (snapshot.empty) {
-                    loadingMsg.innerText = "目前還沒有任何學生的成績喔！";
+                    tableBody.innerHTML = '<tr><td colspan="3">目前還沒有任何成績紀錄喔！</td></tr>';
                     return;
                 }
 
-                // 如果有資料，就隱藏讀取中文字，顯示表格
-                loadingMsg.style.display = 'none';
-                scoreTable.style.display = 'table';
-
-                // 把拿到的資料一筆一筆倒出來
                 snapshot.forEach(doc => {
                     const data = doc.data();
+                    // 處理時間格式
+                    let timeString = "未知時間";
+                    if (data.submitTime) {
+                        const date = data.submitTime.toDate();
+                        timeString = `${date.getMonth()+1}/${date.getDate()} ${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
+                    }
                     
-                    // 把 Firebase 複雜的時間格式轉換成你看得懂的樣子
-                    const dateObj = data.submitTime.toDate();
-                    const formattedTime = dateObj.toLocaleString('zh-TW', {
-                        year: 'numeric', month: '2-digit', day: '2-digit',
-                        hour: '2-digit', minute: '2-digit'
-                    });
-
-                    // 決定分數的顏色 (大於等於 60 是綠色，低於 60 是紅色)
-                    const scoreClass = data.score >= 60 ? 'score-high' : 'score-low';
-
-                    // 製作一行表格 (<tr>)
-                    const row = document.createElement('tr');
-                    row.innerHTML = `
-                        <td>${formattedTime}</td>
-                        <td style="font-weight:bold;">${data.name}</td>
-                        <td class="${scoreClass}">${data.score} 分</td>
+                    // 將資料塞進表格
+                    tableBody.innerHTML += `
+                        <tr>
+                            <td>${timeString}</td>
+                            <td><b>${data.name}</b></td>
+                            <td style="color: ${data.score >= 60 ? '#28a745' : '#dc3545'}; font-weight: bold;">
+                                ${data.score} 分
+                            </td>
+                        </tr>
                     `;
-                    
-                    // 把這行表格塞進畫面裡
-                    tableBody.appendChild(row);
                 });
-
             } catch (error) {
-                console.error("讀取資料失敗：", error);
-                loadingMsg.innerText = "讀取資料失敗，請檢查網路或控制台。";
-                loadingMsg.style.color = "red";
+                console.error("讀取成績失敗:", error);
+                tableBody.innerHTML = '<tr><td colspan="3" style="color: red;">讀取失敗，請確認權限設定。</td></tr>';
             }
         }
-
-        // 網頁一打開，立刻執行抓取資料的函式
-        fetchScores();
     </script>
 </body>
 </html>
